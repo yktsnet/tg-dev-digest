@@ -10,9 +10,9 @@ Execute the issue with the steps below. Pass the issue file path in $ARGUMENTS.
 2. With `git status`, confirm the branch is `claude/{id}-{branch-slug}` and the working tree is clean (issue() has already created the branch and worktree). If not, report and stop
 3. Read the target files and implement
 4. Do the pre-submission checks per the issue's 「確認」 items and the repo CLAUDE.md's 「静的チェック / 検証手段」. Also read the code to confirm caller and import consistency. Do not run execution or deployment commands (rebuild / deploy / production start)
-5. If the issue's 保証 section affects what the repo's guarantee ledger `docs/guarantees/` states (new, changed or retired guarantee), add, fix or delete rows in the table of the relevant file, in the same PR as the tests, following 「運用」 in `docs/guarantees/README.md`. Treat a missed ledger update as incomplete implementation
-6. Run `git add {changed files}` and confirm that `git diff --name-only --cached` matches the issue's 「対象」 field exactly (if you updated the guarantee ledger, it must be included in 「対象」 too). If they differ, return to implementation
-7. Commit (include a guarantee ledger update in the same commit). Put the report in the message body (issue-finish uses this body as the PR body as is). Create no temporary files; pass it on stdin with a heredoc so it fits in one command:
+5. If the issue's 保証 section adds, changes or retires a guarantee, update the `// Guarantee:` or `# Guarantee:` comment right before the test that holds it, in the same PR as the tests, and regenerate the list with `python3 .claude/scripts/guarantees.py list --write` (do not edit `docs/guarantees.md` by hand). Treat a missed comment or list update as incomplete implementation
+6. Run `git add {changed files}` and confirm that `git diff --name-only --cached` matches the issue's 「対象」 field exactly (if you regenerated `docs/guarantees.md`, it must be included in 「対象」 too). If they differ, return to implementation. Then run `python3 .claude/scripts/guarantees.py changed` and ask the user about any existing guarantee it reports that the 保証 section did not approve
+7. Commit (include the comment and list updates in the same commit). Put the report in the message body (issue-finish uses this body as the PR body as is). Create no temporary files; pass it on stdin with a heredoc so it fits in one command:
    ```
    git commit -F - <<'EOF'
    {type}: {タイトル}
