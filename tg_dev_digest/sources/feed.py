@@ -1,4 +1,4 @@
-"""RSS 1.0 (RDF) / RSS 2.0 / Atom をまとめて読む。"""
+"""Read RSS 1.0 (RDF) / RSS 2.0 / Atom with one parser."""
 
 import xml.etree.ElementTree as ET
 

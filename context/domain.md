@@ -1,35 +1,35 @@
-# 概念と境界
+# Concepts and boundaries
 
-## 配信元（source）と記事（Item）
+## Source and Item
 
-**配信元**は `digest.toml` の `[[source]]` 1つ。`type` は読み方（feed / zenn / trending）で、`name` は識別子、`label` は Telegram に出す名前。同じ `type = "feed"` でも、はてブと Qiita は別の配信元になる。
+A **source** is one `[[source]]` in `digest.toml`. `type` is how to read it (feed / zenn / trending), `name` is the identifier, and `label` is the name shown in Telegram. Even with the same `type = "feed"`, Hatena Bookmark and Qiita are separate sources.
 
-**Item** は配信元から取れた1件。同一性は `Item.key`（正規化した URL）で決め、タイトルでは決めない。タイトルは配信元ごとに表記が揺れ、モデルも書き換えるため。
+An **Item** is one entry obtained from a source. Identity is decided by `Item.key` (the normalized URL), not by title, because titles are written differently per source and the model also rewrites them.
 
-## 選別する配信元と、しない配信元
+## Filtered and unfiltered sources
 
-`filter = true` の配信元は、関心外の記事が混ざる前提のもの（はてブ・Zenn）。新着をまとめて Gemini に渡し、選ばれた分を1通（`[filter].header`）で送る。
+Sources with `filter = true` are expected to include off-topic articles (Hatena Bookmark, Zenn). Their new items are passed to Gemini together, and the selected ones are sent as one message (`[filter].header`).
 
-`filter = false` の配信元は、分野を絞らずに眺めること自体に価値があるもの（GitHub Trending）。Gemini に渡さず、配信元ごとに別の1通で送る。
+Sources with `filter = false` are worth browsing without narrowing the field (GitHub Trending). They are not passed to Gemini, and each source is sent as a separate message.
 
-どちらにするかは配信元ごとに決め、実行全体に一律でかけない。
+Decide this per source; do not apply it uniformly to the whole run.
 
-## seen に入る3つの経路
+## Three routes into seen
 
-seen は「もう送らなくてよい URL」の一覧で、「送った URL」の一覧ではない。入る経路が3つある。
+seen is the list of "URLs that no longer need to be sent", not the list of "URLs that were sent". There are three routes in.
 
-| 経路 | いつ | なぜ入れるか |
+| Route | When | Why it is added |
 |---|---|---|
-| `alive` | seen にある URL が、まだフィードに載っていた | 新しい側へ移し、載り続けている間は押し出されないようにする |
-| 送信した | 選別を通って送れた | 二度と送らない |
-| 選別で落ちた | Gemini が選ばなかった | 翌日また判定させない（トークンの節約） |
+| `alive` | A URL in seen was still listed on a feed | Move it to the newest end so it is not pushed out while it stays listed |
+| Sent | It passed filtering and was sent | Never send it again |
+| Filtered out | Gemini did not pick it | Do not have it judged again the next day (saves tokens) |
 
-入れないものも決めてある。
+What is not added is also decided.
 
-- 上限を超えて今回扱わなかった新着。翌日以降の候補に残す
-- 送信に失敗した `Section` の記事。次の実行で送り直す
-- `--dry-run` の回のすべて
+- New items over the limit, not handled this time. They remain candidates for the following days
+- Articles of a `Section` that failed to send. They are resent on the next run
+- Everything in a `--dry-run` run
 
 ## Section
 
-Telegram に送る1通分（長ければ分割される）のまとまり。選別する配信元をまとめた1つと、選別しない配信元ごとの1つずつがある。`evaluated` は、送信に成功したときに seen に入れる URL の集合で、選別で落ちた分を含む。
+One message's worth of content sent to Telegram (split if long). There is one gathering the filtered sources, and one for each unfiltered source. `evaluated` is the set of URLs added to seen when the send succeeds, and includes the filtered-out ones.

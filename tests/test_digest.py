@@ -64,7 +64,7 @@ class SeenTest(unittest.TestCase):
         h.bodies["https://zenn.dev"] = zenn_body(["a"])
         h.run()
         self.assertIn("title a", h.sent_text())
-        # 別の記事が何件流れてきても、載り続けている a は押し出されない
+        # However many other articles pass through, a is never pushed out while it stays listed
         for i in range(10):
             h.bodies["https://zenn.dev"] = zenn_body(["a", f"n{i}", f"m{i}"])
             h.run()

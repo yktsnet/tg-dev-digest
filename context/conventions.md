@@ -1,29 +1,29 @@
-# 規約
+# Conventions
 
-## 標準ライブラリだけで書く
+## Standard library only
 
-依存パッケージを持たない。HTTP は `urllib`、HTML は `html.parser`、XML は `xml.etree`、設定は `tomllib`。Actions でも手元でも `python -m tg_dev_digest` だけで動く状態を保つ。
+No dependency packages. HTTP is `urllib`, HTML is `html.parser`, XML is `xml.etree`, config is `tomllib`. Keep it runnable with just `python -m tg_dev_digest`, both on Actions and locally.
 
-足したくなったら、標準ライブラリで数十行で済まないかを先に確かめる。
+When you want to add one, first check whether a few dozen lines of standard library would do.
 
-## 外部とのやり取りは引数で受け取る
+## External I/O comes in as arguments
 
-`digest.run` は `fetch` / `complete` / `send` を関数として受け取る。`select.gemini_complete` と `telegram.sender` は、`http.post_json` を受け取って関数を返す工場にしてある。本物を組み立てるのは `__main__.py` だけ。
+`digest.run` receives `fetch` / `complete` / `send` as functions. `select.gemini_complete` and `telegram.sender` are factories that take `http.post_json` and return a function. Only `__main__.py` assembles the real ones.
 
-テストは偽物の関数を渡すだけで回る。モックライブラリは使わない。
+Tests run just by passing fake functions. No mock library.
 
-## 配信元の追加は type で分ける
+## Add sources by type
 
-フィードがあるサイトは `type = "feed"` と URL の設定だけで足し、コードを書かない。コードを書くのは、フィードが無いか、欲しい並び（ランキング）がフィードに無いときだけで、`sources/` に `parse(body, source, label) -> list[Item]` を1つ足して `sources/__init__.py` の `build` に分岐を足す。
+A site with a feed is added with only `type = "feed"` and a URL setting, without writing code. Write code only when there is no feed, or the desired ordering (ranking) is not in the feed: add one `parse(body, source, label) -> list[Item]` in `sources/` and a branch in `build` in `sources/__init__.py`.
 
-`digest.toml` の `[[source]]` にある未知のキーは `SourceConfig.options` に入る。配信元固有の設定（`trending` の `language` など）はここから読む。
+Unknown keys in a `[[source]]` of `digest.toml` go into `SourceConfig.options`. Read source-specific settings (such as `language` of `trending`) from there.
 
-## 失敗を配信元ごとに閉じる
+## Contain failures per source
 
-1つの配信元の取得失敗、選別の失敗、1通の送信失敗で、実行全体を止めない。失敗は `log` に出して数え、最後に終了コード 1 を返す。選別が失敗した日は、見出しに「未選別」と付けてそのまま送る。
+One source failing to fetch, filtering failing, or one message failing to send must not stop the whole run. Report failures through `log`, count them, and return exit code 1 at the end. On a day filtering fails, add 「未選別」 to the heading and send as is.
 
-## 文字列
+## Strings
 
-- ログは英語、Telegram に出る見出しは日本語
-- Telegram には HTML モードで送るので、タイトル・説明・URL は必ず `html.escape` を通す
-- コメントは日本語で、なぜそうしているかが自明でないところにだけ書く
+- Logs are in English; headings shown in Telegram are in Japanese
+- Telegram messages are sent in HTML mode, so always pass titles, descriptions and URLs through `html.escape`
+- Comments are written in English, only where the reason for doing something is not obvious
