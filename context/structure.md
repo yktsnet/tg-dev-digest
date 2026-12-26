@@ -1,49 +1,49 @@
-# 構成
+# Structure
 
 ```
 tg_dev_digest/
-├── __main__.py      # CLI。config を読み、本物の http / Gemini / Telegram を組み立てて digest.run に渡す
-├── config.py        # digest.toml と環境変数の読み込み
-├── digest.py        # 取得 → 重複除外 → 選別 → 送信 → seen 更新
-├── item.py          # Item と URL の正規化
-├── seen.py          # seen.txt（直近 N 件の URL）
-├── select.py        # 選別モデルへのプロンプトと番号の解釈
-├── telegram.py      # メッセージの組み立てと分割、sendMessage
-├── http.py          # urllib の GET / POST JSON
+├── __main__.py      # CLI. Reads config, assembles the real http / Gemini / Telegram and passes them to digest.run
+├── config.py        # loads digest.toml and environment variables
+├── digest.py        # fetch → dedupe → filter → send → update seen
+├── item.py          # Item and URL normalization
+├── seen.py          # seen.txt (the latest N URLs)
+├── select.py        # prompt for the filtering model and parsing of the numbers
+├── telegram.py      # message building and splitting, sendMessage
+├── http.py          # urllib GET / POST JSON
 └── sources/
-    ├── __init__.py  # SourceConfig の type から取得先と解析関数を決める
+    ├── __init__.py  # picks the fetch target and parser from the SourceConfig type
     ├── feed.py      # RSS 1.0 / 2.0 / Atom
-    ├── zenn.py      # Zenn API（デイリーランキング）
-    └── trending.py  # GitHub Trending の HTML
+    ├── zenn.py      # Zenn API (daily ranking)
+    └── trending.py  # GitHub Trending HTML
 tests/
-├── test_digest.py   # digest.run を偽物の fetch / complete / send で回す
-└── test_units.py    # 正規化・フィード解析・番号の解釈・分割・設定
-digest.toml          # 配信元・件数・選別の設定
+├── test_digest.py   # runs digest.run with fake fetch / complete / send
+└── test_units.py    # normalization, feed parsing, number parsing, splitting, config
+digest.toml          # source, limit and filtering settings
 .github/workflows/
-├── digest.yml       # 日次実行。state ブランチの読み書きもここ
-└── ci.yml           # テスト
+├── digest.yml       # daily run. Also reads and writes the state branch
+└── ci.yml           # tests
 worker/
-├── wrangler.jsonc   # Cron Trigger と dispatch 先
-└── src/index.js     # scheduled で workflow_dispatch を POST するだけ
+├── wrangler.jsonc   # Cron Trigger and dispatch target
+└── src/index.js     # only POSTs workflow_dispatch on scheduled
 ```
 
-## 起動の経路
+## How a run is started
 
-定刻の起動は `worker/` の Cron Trigger が `workflow_dispatch` で行う。`digest.yml` の schedule は保険で、`Load state` が `state` ブランチの最終コミットを見て、20時間以内なら後続の step を飛ばす。この判定は schedule のときだけで、手動や Worker からの dispatch には効かない。
+The Cron Trigger in `worker/` starts the run on time via `workflow_dispatch`. The schedule in `digest.yml` is a fallback: `Load state` looks at the last commit of the `state` branch and skips the following steps if it is within 20 hours. This check applies only to schedule, not to manual dispatches or dispatches from the Worker.
 
-## 1回の実行の流れ
+## Flow of one run
 
-1. `config.load` が `digest.toml` を読み、`DIGEST_SOURCES` があればその配信元だけに絞る
-2. `digest.collect` が配信元ごとに取得し、各フィードを3つに分ける
-   - seen にある URL → `alive`（新しい側へ移すだけ）
-   - seen に無く、上限以内 → その回の新着
-   - seen に無く、上限を超えた → 触らない（翌日以降の候補に残る）
-3. `filter = true` の配信元の新着を1つの `Section` に集め、`select.select` で Gemini に番号を選ばせる。それ以外の配信元は配信元ごとの `Section` になる
-4. `Section` ごとに `telegram.render` で 4000 字以下に分けて送る。送れた `Section` の `evaluated`（選別で落ちた分を含む）を seen に入れる
-5. `seen.txt` を直近 `[seen].max` 件に切り詰めて保存する
+1. `config.load` reads `digest.toml` and, if `DIGEST_SOURCES` is set, narrows to those sources only
+2. `digest.collect` fetches per source and splits each feed into three
+   - URL in seen → `alive` (only moved to the newest end)
+   - Not in seen, within the limit → new items for this run
+   - Not in seen, over the limit → left untouched (stays a candidate for the following days)
+3. New items of `filter = true` sources are gathered into one `Section`, and `select.select` has Gemini choose numbers. Every other source becomes its own `Section`
+4. Each `Section` is split by `telegram.render` into 4000 chars or fewer and sent. The `evaluated` of each successfully sent `Section` (including filtered-out ones) is added to seen
+5. `seen.txt` is truncated to the latest `[seen].max` entries and saved
 
-## state ブランチ
+## state branch
 
-`seen.txt` は main ではなく `state` ブランチに置く。`digest.yml` が実行前に `git show` で取り出し、実行後に `hash-object` → `mktree` → `commit-tree` で親の無い1コミットを作って force-push する。履歴は残らず、main も汚れない。
+`seen.txt` lives on the `state` branch, not main. `digest.yml` extracts it with `git show` before the run, and afterwards creates a single parentless commit with `hash-object` → `mktree` → `commit-tree` and force-pushes it. No history remains and main stays clean.
 
-`--dry-run` と `dry_run` 入力のときは保存しない。
+Nothing is saved with `--dry-run` or the `dry_run` input.

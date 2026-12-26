@@ -13,9 +13,9 @@ Thumbs.db
 # Python
 __pycache__/
 
-# 実行時の送信済み URL（Actions では state ブランチに置く）
+# Sent URLs written at runtime (kept on the state branch on Actions)
 state/
 
-# Cloudflare Workers のローカル生成物
+# Local Cloudflare Workers artifacts
 .wrangler/
 node_modules/

@@ -1,5 +1,5 @@
-// GitHub Actions の schedule は混雑すると数時間遅れるため、Cloudflare の Cron Trigger から
-// workflow_dispatch を叩いて定刻に起動する。dispatch は数秒で走り始める。
+// GitHub Actions schedule runs hours late under load, so a Cloudflare Cron Trigger calls
+// workflow_dispatch to start on time. A dispatch starts running within seconds.
 export default {
   async scheduled(_controller, env) {
     await dispatch(env, fetch);
@@ -14,13 +14,13 @@ export async function dispatch(env, fetchImpl) {
       Authorization: `Bearer ${env.GITHUB_TOKEN}`,
       Accept: "application/vnd.github+json",
       "X-GitHub-Api-Version": "2022-11-28",
-      // GitHub API は User-Agent の無いリクエストを拒否する
+      // The GitHub API rejects requests without a User-Agent
       "User-Agent": "tg-dev-digest-trigger",
     },
     body: JSON.stringify({ ref: env.REF || "main" }),
   });
   if (res.status !== 204) {
-    // 例外にしておくと Workers のログと Cron の実行履歴に失敗として残る
+    // Throwing records the failure in the Workers logs and the Cron run history
     throw new Error(`dispatch failed: ${res.status} ${await res.text()}`);
   }
 }

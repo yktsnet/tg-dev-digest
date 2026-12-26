@@ -22,7 +22,7 @@ def normalize_url(url: str) -> str:
     """Collapse URLs that point at the same page so the seen list can match them."""
     parts = urlsplit(url.strip())
     host = parts.netloc.lower()
-    # http と https で同じ記事が配られることがあるため、スキームは区別しない
+    # The same article may be served over http and https, so ignore the scheme
     query = urlencode(
         [
             (k, v)

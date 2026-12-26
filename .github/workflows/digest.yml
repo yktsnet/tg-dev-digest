@@ -1,10 +1,10 @@
 name: digest
 
 on:
-  # 定刻の起動は worker/ の Cron Trigger が workflow_dispatch で行う。schedule は数時間遅れるので、
-  # Worker が動かなかった日の保険として残す（Worker の実行後なら Load state で止まる）
+  # The Cron Trigger in worker/ starts the run on time via workflow_dispatch. schedule runs hours late, so
+  # it remains only as a fallback for days the Worker did not run (after a Worker run, Load state stops it)
   schedule:
-    - cron: '27 13 * * *' # UTC 13:27 ＝ JST 22:27
+    - cron: '27 13 * * *' # UTC 13:27 = JST 22:27
   workflow_dispatch:
     inputs:
       dry_run:
@@ -32,7 +32,7 @@ jobs:
         with:
           python-version: '3.12'
 
-      # 送信済み URL は state ブランチの seen.txt に置く。actions/cache は7日触らないと消えるため使わない
+      # Sent URLs live in seen.txt on the state branch. actions/cache is not used: it evicts after 7 days untouched
       - name: Load state
         id: state
         run: |
@@ -40,7 +40,7 @@ jobs:
           if git fetch --depth=1 origin state 2>/dev/null; then
             git show FETCH_HEAD:seen.txt > state/seen.txt
             age=$(( $(date +%s) - $(git log -1 --format=%ct FETCH_HEAD) ))
-            # 20時間以内に state が更新されていれば、その日の配信は済んでいる
+            # If state was updated within 20 hours, that day's digest is already sent
             if [ "$GITHUB_EVENT_NAME" = schedule ] && [ "$age" -lt 72000 ]; then
               echo "state was updated $((age / 3600))h ago; skipping the delayed schedule run"
               echo "skip=true" >> "$GITHUB_OUTPUT"
@@ -53,11 +53,11 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          # 配信元・件数・選別は digest.toml。ここで渡すのはその回だけの絞り込み
+          # Sources, limits and filtering are in digest.toml. This only narrows a single run
           DIGEST_SOURCES: ${{ inputs.sources || vars.DIGEST_SOURCES }}
         run: python -m tg_dev_digest ${{ inputs.dry_run && '--dry-run' || '' }}
 
-      # 配信元の一部が落ちた日も、届いた分は seen に残す
+      # Even when some sources fail, record what was delivered in seen
       - name: Save state
         if: ${{ !cancelled() && steps.state.outputs.skip != 'true' && !inputs.dry_run && hashFiles('state/seen.txt') != '' }}
         run: |

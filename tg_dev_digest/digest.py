@@ -11,7 +11,7 @@ from .seen import SeenStore
 class Section:
     header: str
     items: list[Item] = field(default_factory=list)
-    # 選別で落ちた記事も含めて、この回で判定を終えたもの。送信に成功したら seen に入れる
+    # Everything judged in this run, including filtered-out articles. Added to seen once the send succeeds
     evaluated: list[str] = field(default_factory=list)
     with_label: bool = False
 
@@ -30,7 +30,7 @@ def collect(srcs, fetch, store: SeenStore, log) -> tuple[dict[str, list[Item]], 
     for src in srcs:
         try:
             items = src.parse(fetch(src.url))
-        except Exception as e:  # 1つの配信元が落ちても、残りは届ける
+        except Exception as e:  # one failing source must not block the rest
             log(f"{src.name}: fetch failed: {e}")
             failures += 1
             continue
@@ -87,7 +87,7 @@ def run(
                 pool.items = select.select(pool.items, cfg.topic, complete)
                 log(f"filter: {len(pool.evaluated)} -> {len(pool.items)}")
             except Exception as e:
-                # 選別は緩くてよい用途なので、落ちた日は未選別のまま届ける
+                # Filtering may be lenient here, so on failure deliver unfiltered
                 pool.header += "（選別失敗・未選別）"
                 log(f"filter: failed, sending unfiltered: {e}")
                 failures += 1

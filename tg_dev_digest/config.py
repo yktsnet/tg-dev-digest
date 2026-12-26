@@ -72,7 +72,7 @@ def parse(data: dict) -> Config:
 def load(env=os.environ) -> Config:
     """Structure lives in the TOML file; the environment only carries secrets and one-off overrides."""
 
-    # Actions の vars.* / inputs.* は未設定だと空文字で渡ってくるので、空は未設定として扱う
+    # Unset Actions vars.* / inputs.* arrive as empty strings, so treat empty as unset
     def get(key: str) -> str:
         return env.get(key, "").strip()
 

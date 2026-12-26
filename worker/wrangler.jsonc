@@ -2,10 +2,10 @@
   "name": "tg-dev-digest-trigger",
   "main": "src/index.js",
   "compatibility_date": "2026-09-20",
-  // HTTP では何も受けないので workers.dev の URL も作らない
+  // Nothing is served over HTTP, so no workers.dev URL either
   "workers_dev": false,
   "triggers": {
-    // UTC 13:27 = JST 22:27。digest.yml の schedule と同じ時刻にしておく
+    // UTC 13:27 = JST 22:27. Keep the same time as the schedule in digest.yml
     "crons": ["27 13 * * *"]
   },
   "vars": {

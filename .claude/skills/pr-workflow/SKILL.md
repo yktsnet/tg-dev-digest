@@ -1,18 +1,18 @@
 ---
 name: pr-workflow
-description: Issueファイルに基づく実装からローカルコミットまでの標準フロー。push・PR作成はしない（issue-finish が行う）
+description: Standard flow from implementing an Issue file to a local commit. Does not push or create a PR (issue-finish does that)
 disable-model-invocation: true
 ---
-以下の手順でissueを実行する。$ARGUMENTSにissueファイルのパスを渡す。
-**前提: AIはコードを書いてローカルにコミットするまでが担当。push・PR作成・マージ・実行確認はuserと issue-finish が行う。リモート（origin / GitHub）には一切触れない。**
+Execute the issue with the steps below. Pass the issue file path in $ARGUMENTS.
+**Premise: the AI is responsible only up to writing the code and committing locally. The user and issue-finish do push, PR creation, merge and runtime verification. Never touch the remote (origin / GitHub) at all.**
 
-1. issueファイルを読む
-2. `git status` で、ブランチが `claude/{id}-{branch-slug}` かつワーキングツリーがクリーンなことを確認する（ブランチとworktreeは issue() が作成済み）。違えば報告して止まる
-3. 対象ファイルを読んで実装
-4. issueの「確認」項目と、リポ CLAUDE.md の「静的チェック / 検証手段」に従い提出前確認を行う。コードを読んでcaller・importの整合性も確認する。実行系・デプロイ系コマンド（rebuild / deploy / 本番起動）は実行しない
-5. issueの保証節がリポの保証台帳 `docs/guarantees/` の記載に影響する場合（新保証・変更・廃止）、テストと同じPR内で、`docs/guarantees/README.md` の「運用」に従い、該当するファイルの表に行を足す・直す・消す。台帳の更新漏れは実装未完了として扱う
-6. `git add {変更したファイル}` し、`git diff --name-only --cached` がissueの「対象」フィールドと完全一致することを確認する（保証台帳を更新した場合はそれも対象に含まれていること）。不一致なら実装に戻る
-7. コミットする（保証台帳を更新した場合は同じコミットに含める）。メッセージ本文に報告を入れる（issue-finish がこの本文をそのままPR本文として使う）。一時ファイルは作らず、heredoc で標準入力から渡して1コマンドに収めること:
+1. Read the issue file
+2. With `git status`, confirm the branch is `claude/{id}-{branch-slug}` and the working tree is clean (issue() has already created the branch and worktree). If not, report and stop
+3. Read the target files and implement
+4. Do the pre-submission checks per the issue's 「確認」 items and the repo CLAUDE.md's 「静的チェック / 検証手段」. Also read the code to confirm caller and import consistency. Do not run execution or deployment commands (rebuild / deploy / production start)
+5. If the issue's 保証 section affects what the repo's guarantee ledger `docs/guarantees/` states (new, changed or retired guarantee), add, fix or delete rows in the table of the relevant file, in the same PR as the tests, following 「運用」 in `docs/guarantees/README.md`. Treat a missed ledger update as incomplete implementation
+6. Run `git add {changed files}` and confirm that `git diff --name-only --cached` matches the issue's 「対象」 field exactly (if you updated the guarantee ledger, it must be included in 「対象」 too). If they differ, return to implementation
+7. Commit (include a guarantee ledger update in the same commit). Put the report in the message body (issue-finish uses this body as the PR body as is). Create no temporary files; pass it on stdin with a heredoc so it fits in one command:
    ```
    git commit -F - <<'EOF'
    {type}: {タイトル}
@@ -30,8 +30,8 @@ disable-model-invocation: true
    {Agent側で完結しない確認（実行・デプロイ・目視）を、リポ CLAUDE.md の検証手順の雛形に従って記載。なければ省略}
    EOF
    ```
-8. `crit` でレビューを受ける。`crit --base-branch main` を `run_in_background: true` で起動し、出力された URL（`http://localhost:<port>`）を「ブラウザでレビューし、終わったら Finish Review を押してください」と添えてそのまま伝える。ユーザーが Finish Review を押すまでブロックし、**先にレビューファイルを読んだり、ユーザーに何かを入力させたりしない**。完了したら stdout の指示に従って指摘に対応し、必要なら追加コミットする。指摘が無ければそのまま次へ進む（この往復は1周だけ。対応後に再度 crit は開かない）
-9. push・PR作成はせずに終了。以下を出力する:
+8. Get a review with `crit`. Start `crit --base-branch main` with `run_in_background: true` and pass on the printed URL (`http://localhost:<port>`) as is, with 「ブラウザでレビューし、終わったら Finish Review を押してください」. Block until the user presses Finish Review; **do not read the review file beforehand or ask the user to type anything**. When it completes, address the comments following the instructions on stdout, adding commits if needed. With no comments, go straight on (one round only; do not open crit again after addressing them)
+9. Finish without pushing or creating a PR. Output the following:
    ✅ Committed on {branch}: {type}: {タイトル}
    Review: git diff main...{branch}
    Next: issue-finish → push・PR作成・マージ

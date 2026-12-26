@@ -2,7 +2,7 @@ import html
 
 from .item import Item
 
-LIMIT = 4000  # sendMessage は 4096 文字まで。見出しや区切りの分を残す
+LIMIT = 4000  # sendMessage allows 4096 chars; leave room for the header and separators
 
 
 def format_item(it: Item, with_label: bool) -> str:
