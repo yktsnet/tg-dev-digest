@@ -1,30 +1,30 @@
-[🇯🇵 日本語](deploy.md) | [🇬🇧 English](deploy.en.md)
+[🇬🇧 English](deploy.md) | [🇯🇵 日本語](deploy.ja.md)
 
 # Deploy
 
-fork したリポジトリの GitHub Actions で、毎日 Telegram に届くようにする手順。
+How to get the digest on Telegram every day using GitHub Actions in your fork.
 
-## 1. Telegram の Bot を作る
+## 1. Create a Telegram bot
 
-1. Telegram で BotFather に `/newbot` を送り、Bot を作ってトークンを受け取る
-2. 作った Bot に何か1通送る
-3. ブラウザで `https://api.telegram.org/bot<トークン>/getUpdates` を開き、`chat.id` の値を控える
+1. Send `/newbot` to BotFather on Telegram, create a bot, and receive its token
+2. Send any message to the bot you created
+3. Open `https://api.telegram.org/bot<token>/getUpdates` in a browser and note the value of `chat.id`
 
-## 2. Gemini の API キーを用意する
+## 2. Get a Gemini API key
 
-[Google AI Studio](https://aistudio.google.com/apikey) でキーを発行する。1日1回の選別なら無料枠に収まる。キーを用意しない場合は選別が飛ばされ、はてブと Zenn の新着が全件「未選別」で届く。
+Issue a key in [Google AI Studio](https://aistudio.google.com/apikey). A once-a-day filter fits within the free tier. Without a key the filter is skipped, and all new Hatena Bookmark and Zenn items arrive marked "未選別" (unfiltered).
 
-## 3. secrets を登録する
+## 3. Register secrets
 
-fork したリポジトリの Settings → Secrets and variables → Actions → Secrets に3つ登録する。
+In your fork, go to Settings → Secrets and variables → Actions → Secrets and register three secrets.
 
-| 名前 | 値 |
+| Name | Value |
 |---|---|
-| `GEMINI_API_KEY` | 2 のキー |
-| `TELEGRAM_BOT_TOKEN` | 1 のトークン |
-| `TELEGRAM_CHAT_ID` | 1 の `chat.id` |
+| `GEMINI_API_KEY` | The key from step 2 |
+| `TELEGRAM_BOT_TOKEN` | The token from step 1 |
+| `TELEGRAM_CHAT_ID` | The `chat.id` from step 1 |
 
-`gh` を使うならこう打つ（値は標準入力から渡る）。
+With `gh` (each value is read from standard input):
 
 ```bash
 gh secret set GEMINI_API_KEY
@@ -32,31 +32,31 @@ gh secret set TELEGRAM_BOT_TOKEN
 gh secret set TELEGRAM_CHAT_ID
 ```
 
-## 4. 試しに動かす
+## 4. Try it
 
-Actions タブで `digest` を選び、Run workflow から `dry_run` にチェックを入れて起動する。送らずに、選別の結果とメッセージがログに出る。
+In the Actions tab, choose `digest`, click Run workflow, check `dry_run`, and start it. Nothing is sent; the filter result and the messages appear in the log.
 
-問題が無ければ `dry_run` を外してもう一度起動し、Telegram に届くことを確かめる。初回の実行で `state` ブランチが作られ、送った URL が `seen.txt` に入る。
+If it looks right, run it again without `dry_run` and confirm the message arrives on Telegram. The first run creates the `state` branch and records the sent URLs in `seen.txt`.
 
-以後は毎日 UTC 13:27（JST 22:27）に動く。時刻は `.github/workflows/digest.yml` の `cron` で変える。ただし GitHub の schedule は混雑すると数時間遅れる。定刻に届けたい場合は次の 5 を足す。
+From then on it runs daily at UTC 13:27 (JST 22:27). Change the time with `cron` in `.github/workflows/digest.yml`. GitHub schedules, however, can be delayed by hours when busy. If you want it on time, add step 5.
 
-## 5. 定刻に起動する（任意）
+## 5. Start on time (optional)
 
-`worker/` は、Cloudflare Workers の Cron Trigger から `workflow_dispatch` を叩いて定刻に起動するだけの Worker。dispatch は数秒で走り始める。schedule は残しておき、Worker が動かなかった日の保険にする。Worker の実行後に遅れて来た schedule は、`state` ブランチが20時間以内に更新されているのを見て何もせずに終わる。
+`worker/` is a Worker that only calls `workflow_dispatch` from a Cloudflare Workers Cron Trigger. A dispatch starts within seconds. Keep the schedule as a fallback for days the Worker does not run. A delayed schedule run that arrives after the Worker sees that the `state` branch was updated within the last 20 hours and exits without doing anything.
 
-1. GitHub で fine-grained personal access token を作る。Repository access はこのリポジトリだけ、Permissions は Actions の Read and write だけにする
-2. `worker/wrangler.jsonc` の `vars.REPO` を自分のリポジトリに書き換える
-3. デプロイする
+1. Create a fine-grained personal access token on GitHub. Limit repository access to this repository and permissions to Actions: Read and write
+2. Change `vars.REPO` in `worker/wrangler.jsonc` to your repository
+3. Deploy
 
 ```bash
 cd worker
 npx wrangler login
-npx wrangler secret put GITHUB_TOKEN   # 1 のトークンを貼る
+npx wrangler secret put GITHUB_TOKEN   # paste the token from step 1
 npx wrangler deploy
 ```
 
-時刻を変えるときは、`wrangler.jsonc` の `triggers.crons` と `digest.yml` の `cron` を同じ値にそろえる。
+To change the time, set `triggers.crons` in `wrangler.jsonc` and `cron` in `digest.yml` to the same value.
 
-## 配信元を一時的に絞る
+## Narrowing sources temporarily
 
-Settings → Secrets and variables → Actions → Variables に `DIGEST_SOURCES` を置くと、`digest.toml` のうちその配信元だけを送る（例: `hatena,zenn` で Trending を止める）。恒常的に変えるなら `digest.toml` の `enabled = false` のほうが履歴に残る。
+Putting `DIGEST_SOURCES` in Settings → Secrets and variables → Actions → Variables sends only those sources from `digest.toml` (for example `hatena,zenn` stops Trending). For a lasting change, `enabled = false` in `digest.toml` is better because it stays in history.

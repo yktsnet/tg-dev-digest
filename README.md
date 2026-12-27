@@ -1,10 +1,10 @@
-[🇯🇵 日本語](README.md) | [🇬🇧 English](README.en.md)
+[🇬🇧 English](README.md) | [🇯🇵 日本語](README.ja.md)
 
 # tg-dev-digest
 
 [![CI](https://github.com/yktsnet/tg-dev-digest/actions/workflows/ci.yml/badge.svg)](https://github.com/yktsnet/tg-dev-digest/actions/workflows/ci.yml)
 
-このリポは、開発まわりの記事を毎日 Telegram へ届けるバッチで、はてなブックマーク・Zenn・GitHub Trending を既定の配信元に持ち、ほかのサイトも RSS を設定に書くだけで足せる。Gemini に記事の番号だけを選ばせ、送信済みの URL は GitHub のブランチに持たせて、サーバーを置かずに GitHub Actions だけで回す。
+A daily batch job that delivers software-development articles to Telegram. Hatena Bookmark, Zenn, and GitHub Trending are built in, and any other site can be added by putting its RSS feed in the config. Gemini only picks article numbers, the list of already-sent URLs lives on a git branch, and the whole thing runs on GitHub Actions with no server.
 
 ```
 📰 開発 digest
@@ -22,7 +22,7 @@ https://github.com/anthropics/claude-plugins-official
 
 ## Quick Start
 
-Python 3.11 以上があれば、キーも Bot も無しで、今日届く内容を手元で見られる。
+With Python 3.11+, you can preview today's digest locally without any API key or bot.
 
 ```bash
 git clone https://github.com/yktsnet/tg-dev-digest.git
@@ -30,117 +30,117 @@ cd tg-dev-digest
 python -m tg_dev_digest --dry-run
 ```
 
-実データを取って、送る予定のメッセージを標準出力に出す。`GEMINI_API_KEY` が無いので選別は飛ばされ、見出しに「未選別」と付く。送信済みの記録（`seen.txt`）も書かない。
+This fetches live data and prints the messages that would be sent. Without `GEMINI_API_KEY` the filter is skipped and the header is marked "未選別" (unfiltered). The sent-URL record (`seen.txt`) is not written.
 
-毎日 Telegram に届くようにするには、fork して Actions に secrets を登録する。手順は [docs/deploy.md](docs/deploy.md)。
+To receive it on Telegram every day, fork the repository and register secrets for Actions. See [docs/deploy.md](docs/deploy.md).
 
 ## Usage
 
 ```bash
-python -m tg_dev_digest --dry-run                     # 送らずに標準出力へ
-python -m tg_dev_digest --dry-run --sources trending  # digest.toml のうち一部だけ
-python -m tg_dev_digest                               # 送信する（Telegram の資格情報が要る）
+python -m tg_dev_digest --dry-run                     # print instead of sending
+python -m tg_dev_digest --dry-run --sources trending  # only some sources from digest.toml
+python -m tg_dev_digest                               # send (needs Telegram credentials)
 ```
 
 ### Configuration
 
-配信元・件数・選別の基準は `digest.toml` に書く。
+Sources, counts, and the filter criterion live in `digest.toml`.
 
 ```toml
 [filter]
 model = "gemini-3.5-flash-lite"
-topic = "AIやソフトウェア開発"   # プロンプトの「〜に関係する記事」に入る
+topic = "AIやソフトウェア開発"   # goes into the prompt as "articles related to ..."
 
 [seen]
-max = 200                        # 送信済みとして覚えておく URL の件数
+max = 200                        # how many sent URLs to remember
 
 [[source]]
 name = "zenn"
 type = "zenn"
 label = "Zenn"
-limit = 20                       # その回に新しく扱う件数
-filter = true                    # Gemini に選ばせて「📰 開発 digest」にまとめる
+limit = 20                       # how many new items to handle per run
+filter = true                    # let Gemini pick, and bundle into "📰 開発 digest"
 ```
 
-`filter = true` の配信元は1通にまとめて届き、それ以外は配信元ごとに別の1通で届く。`enabled = false` を書けばその配信元は止まる。
+Sources with `filter = true` arrive bundled in one message; the others arrive as one message per source. `enabled = false` turns a source off.
 
-`type` は3つある。
+There are three `type`s.
 
-| type | 読むもの | 使う配信元 |
+| type | Reads | Used for |
 |---|---|---|
-| `feed` | RSS 1.0 / 2.0 / Atom | はてブ、Qiita 人気記事、Publickey、dev.to、Hacker News（hnrss）など |
-| `zenn` | Zenn API のデイリーランキング | Zenn（フィードは新着順しか無い） |
-| `trending` | GitHub Trending の HTML | GitHub Trending（フィードも API も無い）。`language` / `since` を足せる |
+| `feed` | RSS 1.0 / 2.0 / Atom | Hatena Bookmark, Qiita popular, Publickey, dev.to, Hacker News (hnrss), etc. |
+| `zenn` | Zenn API daily ranking | Zenn (its feed is chronological only) |
+| `trending` | GitHub Trending HTML | GitHub Trending (no feed, no API). Accepts `language` / `since` |
 
-フィードのある配信元は `type = "feed"` と `url` を書けば足り、コードは要らない。
+A source with a feed needs only `type = "feed"` and a `url`; no code.
 
-環境変数で変えられるのは `DIGEST_SOURCES`（`zenn,trending` のように書くと、その回はこれだけを送る）と `DIGEST_CONFIG`（設定ファイルの場所）の2つだけ。構造のある設定は `digest.toml` に置く。
+Only two things are changed through environment variables: `DIGEST_SOURCES` (e.g. `zenn,trending` sends only those sources for that run) and `DIGEST_CONFIG` (path to the config file). Anything structured goes in `digest.toml`.
 
 ## Design Decisions
 
-### モデルには番号だけを返させる
+### The model returns only numbers
 
-選別の入力は1行1件の記事一覧で、出力は `{"ids":[3,7,12]}` だけにしている。タイトルと URL と配信元の名前は、手元の記事データから出す。
+The filter input is one article per line, and the output is just `{"ids":[3,7,12]}`. Titles, URLs, and source names come from the local article data.
 
-以前はタイトルを返させて手元のデータと突き合わせていた。モデルが空白や記号を1文字でも変えると突き合わせに失敗し、Telegram に途切れたタイトルが配信元の名前なしで届いた。タイトル中の `"` で JSON が壊れる日もあった。番号ならどちらも起きず、料金の大半を占める出力トークンも数十で済む。
+Earlier versions had the model return titles and matched them against local data. When the model changed even one space or symbol, the match failed, and Telegram received truncated titles with no source name. Some days a `"` inside a title broke the JSON. Numbers avoid both, and keep output tokens, which dominate the cost, to a few dozen.
 
-同じ出来事を扱う記事が複数の配信元から来たら、1件だけ選ばせている。
+When several sources cover the same event, the model is told to pick only one.
 
-### 選別するかを配信元ごとに決める
+### Filtering is decided per source
 
-はてブと Zenn は関心外の記事が混ざるので Gemini を通す。GitHub Trending は、分野を絞らずに英語圏で何が伸びているかを眺めること自体に価値があるので、通さずに上位をそのまま送る。選別を実行全体に一律でかけず、`[[source]]` ごとの `filter` で決める。
+Hatena Bookmark and Zenn mix in unrelated articles, so they go through Gemini. GitHub Trending is valuable precisely because you see what is growing in the English-speaking world regardless of field, so its top entries are sent as-is. Filtering is not applied to the whole run; each `[[source]]` sets its own `filter`.
 
-### 送信済みの URL を state ブランチに持つ
+### Sent URLs live on a state branch
 
-Actions のランナーは毎回まっさらなので、前回までに送った URL をどこかに置く必要がある。`actions/cache` は7日触られないと消えるので使わず、リポジトリの `state` ブランチに `seen.txt` を1ファイルだけ置き、実行のたびに親の無い1コミットへ作り直して force-push する。main の履歴は汚れず、状態は `git show` で読める。
+An Actions runner starts clean every time, so the URLs sent so far have to live somewhere. `actions/cache` expires after seven days without access, so it is not used. Instead, a single `seen.txt` sits on the repository's `state` branch, rebuilt as one parentless commit and force-pushed on every run. The main history stays clean, and the state is readable with `git show`.
 
-覚えるのは直近200件で、フィードの1件は次のように扱う。
+It remembers the latest 200 URLs, and each feed item is handled like this.
 
 ```mermaid
 flowchart TD
-  I[フィードの1件] --> Q{seen にある?}
-  Q -- ある --> M[新しい側へ移す]
-  Q -- ない --> L{件数の上限内?}
-  L -- 超える --> N([覚えない])
-  L -- 上限内 --> S{送信できた?}
-  S -- できた --> R[seen に入れる]
-  S -- 失敗 --> N
+  I[Feed item] --> Q{In seen?}
+  Q -- yes --> M[Move to newest]
+  Q -- no --> L{Within limit?}
+  L -- over --> N([Not recorded])
+  L -- within --> S{Sent OK?}
+  S -- yes --> R[Add to seen]
+  S -- failed --> N
 ```
 
-フィードに載っている記事は、見かけるたびに一覧の新しい側へ移す。ランキングに何週間居座る記事でも200件の外へ押し出されず、再送されない。外れていくのは、どのフィードからも消えた記事だけになる。各フィードに同時に載るのは既定の構成で85件ほど（はてブ 30・Zenn 30・Trending 25）なので、200件で足りる。
+An article still on a feed is moved to the newest end every time it is seen. Even one that stays on a ranking for weeks is never pushed past 200 and never re-sent; only articles that have dropped off every feed age out. With the default setup about 85 items are listed at once (Hatena 30, Zenn 30, Trending 25), so 200 is enough.
 
-覚えない記事は、次の実行で改めて候補になる。上限を超えて今回見送った記事は翌日以降に届き、送信に失敗した記事は送り直される。選別で落ちた記事は送信の成功と同時に覚えるので、翌日また Gemini に判定させることはない。
+Items that are not recorded become candidates again on the next run: those skipped for exceeding the limit arrive on a later day, and those whose send failed are retried. Articles rejected by the filter are recorded together with a successful send, so Gemini does not judge them again the next day.
 
-URL は `utm_*`・末尾の `/`・`#` 以降・http と https の違いを揃えてから比べる。はてブに上がった Zenn の記事が Zenn 側にも出ても、1回しか届かない。
+URLs are compared after normalizing `utm_*`, trailing `/`, anything after `#`, and http vs https. A Zenn article that also trends on Hatena Bookmark arrives only once.
 
-### 定刻の起動は Cloudflare Workers に任せる
+### On-time start is left to Cloudflare Workers
 
-GitHub Actions の schedule は混雑すると遅れる。以前の仕組みでは、開始の遅れが中央値で3.9時間、最大で9.6時間あった。一方、`workflow_dispatch` で起動すると数秒で走り始める。
+GitHub Actions schedules are delayed when busy. With the previous setup, the start was delayed by a median of 3.9 hours and up to 9.6 hours. A `workflow_dispatch`, by contrast, starts within seconds.
 
-そこで `worker/` に、Cloudflare Workers の Cron Trigger から `workflow_dispatch` を叩くだけの Worker を置いた。schedule は Worker が動かなかった日の保険として残し、`state` ブランチが20時間以内に更新されていれば何もせずに終わらせて、二重に届かないようにしている。Worker は任意で、無くても schedule だけで動く。
+So `worker/` holds a Worker that only calls `workflow_dispatch` from a Cloudflare Workers Cron Trigger. The schedule stays as a fallback for days the Worker does not run; if the `state` branch was updated within the last 20 hours it exits without doing anything, so nothing arrives twice. The Worker is optional, and the schedule alone still works.
 
-### 1つが落ちても残りは届ける
+### One failure does not stop the rest
 
-配信元の取得・選別・送信の失敗は、それぞれの単位で閉じる。1つの配信元が落ちても残りは送り、選別が失敗した日は見出しに「未選別」と付けて全件を送る。失敗があった実行は終了コード 1 で終わるので、Actions の画面で赤く見える。
+Failures in fetching, filtering, and sending are each contained. If one source fails the others are still sent, and on a day the filter fails, everything is sent with an "未選別" (unfiltered) header. A run with any failure exits with code 1, so it shows red in the Actions UI.
 
 ## Tech Stack
 
 | Layer | Technology | Reason |
 |---|---|---|
-| 実行 | GitHub Actions（schedule） | 1日1回・数十秒で終わる処理にサーバーを置く理由が無い。無料枠に収まる |
-| 言語 | Python 3.11+（標準ライブラリのみ） | `urllib`・`html.parser`・`xml.etree`・`tomllib` で足りる。pip install が要らないので、Actions でも手元でも同じコマンドで動く |
-| 選別 | Gemini Flash-Lite（`gemini-3.5-flash-lite`） | 記事一覧から条件に合う番号を拾うだけなので、足りる中で一番安いモデルを使う。1日1回なら無料枠に収まる。`[filter].model` で差し替えられる |
-| 状態 | git ブランチ（`state`） | DB を立てるほどの量ではなく、`actions/cache` は7日で消える。リポジトリ自体を置き場にすれば追加のサービスが要らない |
-| 配信 | Telegram Bot API | 1通 4096 字まで送れて、長い digest でも分割が少ない |
-| 起動 | Cloudflare Workers（Cron Trigger） | 定刻に `workflow_dispatch` を叩くだけの数行で済み、無料枠に収まる。サーバーを持たない方針を崩さない |
+| Runtime | GitHub Actions (schedule) | A job that runs once a day for tens of seconds needs no server. Fits in the free tier |
+| Language | Python 3.11+ (standard library only) | `urllib`, `html.parser`, `xml.etree`, and `tomllib` are enough. No pip install, so the same command runs on Actions and locally |
+| Filter | Gemini Flash-Lite (`gemini-3.5-flash-lite`) | It only picks matching numbers from a list, so the cheapest model that suffices is used. Once a day fits within the free tier. Swappable via `[filter].model` |
+| State | git branch (`state`) | Too small for a database, and `actions/cache` expires in seven days. Using the repository itself needs no extra service |
+| Delivery | Telegram Bot API | Up to 4096 characters per message, so even a long digest splits rarely |
+| Trigger | Cloudflare Workers (Cron Trigger) | A few lines that call `workflow_dispatch` on time, within the free tier, still without a server |
 
 ## Scope
 
-- **やること**: 記事の選別と、重複なしの配信。1つのチャットへの日次配信
-- **やらないこと**: 要約・本文の取得・既読管理・複数チャットへの振り分け・Web の閲覧画面
-- **壊れうるところ**: GitHub Trending は HTML を読んでいるので、GitHub 側の DOM が変わると取れなくなる。Worker を置かない場合、Actions の schedule は混雑すると数時間遅れる
+- **Does**: filters articles and delivers them without duplicates, daily, to one chat
+- **Does not**: summarize, fetch article bodies, track read state, route to multiple chats, or provide a web viewer
+- **May break**: GitHub Trending is scraped from HTML, so a DOM change on GitHub's side breaks it. Without the Worker, Actions schedules can be delayed by hours when busy
 
-テストで固定している振る舞いは、テストの直前の `Guarantee:` コメントから書き出した [docs/guarantees.md](docs/guarantees.md)（英語）にある。そこに無い振る舞いは約束ではない。
+Behavior fixed by tests is listed in [docs/guarantees.md](docs/guarantees.md), generated from the `Guarantee:` comments right before the tests. Anything not listed there is not a promise.
 
 ## License
 
