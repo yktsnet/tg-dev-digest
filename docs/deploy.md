@@ -12,7 +12,7 @@ How to get the digest on Telegram every day using GitHub Actions in your fork.
 
 ## 2. Get a Gemini API key
 
-Issue a key in [Google AI Studio](https://aistudio.google.com/apikey). A once-a-day filter fits within the free tier. Without a key the filter is skipped, and all new Hatena Bookmark and Zenn items arrive marked "未選別" (unfiltered).
+Create a key in [Google AI Studio](https://aistudio.google.com/apikey). A once-a-day filter fits within the free tier. Without a key the filter is skipped, and all new Hatena Bookmark and Zenn items arrive marked "未選別" (unfiltered).
 
 ## 3. Register secrets
 
@@ -59,4 +59,4 @@ To change the time, set `triggers.crons` in `wrangler.jsonc` and `cron` in `dige
 
 ## Narrowing sources temporarily
 
-Putting `DIGEST_SOURCES` in Settings → Secrets and variables → Actions → Variables sends only those sources from `digest.toml` (for example `hatena,zenn` stops Trending). For a lasting change, `enabled = false` in `digest.toml` is better because it stays in history.
+If you set `DIGEST_SOURCES` in Settings → Secrets and variables → Actions → Variables, only those sources from `digest.toml` are sent (for example, `hatena,zenn` stops Trending). For a lasting change, `enabled = false` in `digest.toml` is better because it stays in history.

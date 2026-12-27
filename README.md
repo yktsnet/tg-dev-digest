@@ -4,7 +4,7 @@
 
 [![CI](https://github.com/yktsnet/tg-dev-digest/actions/workflows/ci.yml/badge.svg)](https://github.com/yktsnet/tg-dev-digest/actions/workflows/ci.yml)
 
-A daily batch job that delivers software-development articles to Telegram. Hatena Bookmark, Zenn, and GitHub Trending are built in, and any other site can be added by putting its RSS feed in the config. Gemini only picks article numbers, the list of already-sent URLs lives on a git branch, and the whole thing runs on GitHub Actions with no server.
+A daily batch job that delivers software-development articles to Telegram. Hatena Bookmark, Zenn, and GitHub Trending are built in, and you can add any other site by putting its RSS feed in the config. Gemini only picks article numbers, the list of already-sent URLs lives on a git branch, and the whole thing runs on GitHub Actions with no server.
 
 ```
 📰 開発 digest
@@ -20,7 +20,7 @@ Official, Anthropic-managed directory of high quality Claude Code Plugins.
 https://github.com/anthropics/claude-plugins-official
 ```
 
-## Quick Start
+## Quick start
 
 With Python 3.11+, you can preview today's digest locally without any API key or bot.
 
@@ -74,9 +74,9 @@ There are three `type`s.
 
 A source with a feed needs only `type = "feed"` and a `url`; no code.
 
-Only two things are changed through environment variables: `DIGEST_SOURCES` (e.g. `zenn,trending` sends only those sources for that run) and `DIGEST_CONFIG` (path to the config file). Anything structured goes in `digest.toml`.
+Environment variables change only two things: `DIGEST_SOURCES` (e.g. `zenn,trending` sends only those sources for that run) and `DIGEST_CONFIG` (path to the config file). Anything structured goes in `digest.toml`.
 
-## Design Decisions
+## Design decisions
 
 ### The model returns only numbers
 
@@ -113,9 +113,9 @@ Items that are not recorded become candidates again on the next run: those skipp
 
 URLs are compared after normalizing `utm_*`, trailing `/`, anything after `#`, and http vs https. A Zenn article that also trends on Hatena Bookmark arrives only once.
 
-### On-time start is left to Cloudflare Workers
+### Cloudflare Workers starts the run on time
 
-GitHub Actions schedules are delayed when busy. With the previous setup, the start was delayed by a median of 3.9 hours and up to 9.6 hours. A `workflow_dispatch`, by contrast, starts within seconds.
+GitHub delays Actions schedules when it is busy. With the previous setup, the start was delayed by a median of 3.9 hours and up to 9.6 hours. A `workflow_dispatch`, by contrast, starts within seconds.
 
 So `worker/` holds a Worker that only calls `workflow_dispatch` from a Cloudflare Workers Cron Trigger. The schedule stays as a fallback for days the Worker does not run; if the `state` branch was updated within the last 20 hours it exits without doing anything, so nothing arrives twice. The Worker is optional, and the schedule alone still works.
 
@@ -123,7 +123,7 @@ So `worker/` holds a Worker that only calls `workflow_dispatch` from a Cloudflar
 
 Failures in fetching, filtering, and sending are each contained. If one source fails the others are still sent, and on a day the filter fails, everything is sent with an "未選別" (unfiltered) header. A run with any failure exits with code 1, so it shows red in the Actions UI.
 
-## Tech Stack
+## Tech stack
 
 | Layer | Technology | Reason |
 |---|---|---|
