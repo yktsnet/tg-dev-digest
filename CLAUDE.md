@@ -2,7 +2,7 @@
 
 # tg-dev-digest
 
-A daily batch that collects development articles from Hatena Bookmark, Zenn and GitHub Trending, has Gemini pick them, and sends them to Telegram. It runs on GitHub Actions alone and has no server.
+A daily batch job that collects development articles from Hatena Bookmark, Zenn and GitHub Trending, has Gemini pick them, and sends them to Telegram. It runs on GitHub Actions alone and has no server.
 
 The phase is **MVP**. The advisor may implement directly in open chat. Move up to the Issue-driven phase once the guarantee list (`docs/guarantees.md`) is in formal operation.
 
@@ -10,21 +10,21 @@ The phase is **MVP**. The advisor may implement directly in open chat. Move up t
 
 ```bash
 python -m tg_dev_digest --dry-run                    # fetch real data, print to stdout without sending; seen is not written either
-python -m tg_dev_digest --dry-run --sources trending # only some of digest.toml
+python -m tg_dev_digest --dry-run --sources trending # only some sources from digest.toml
 python -m unittest discover -s tests                 # tests
 ```
 
-`worker/` is a Cloudflare Worker (JS, no dependencies) that only calls `workflow_dispatch` on schedule. The user does the deploy and `wrangler secret`.
+`worker/` is a Cloudflare Worker (JS, no dependencies) that only calls `workflow_dispatch` on schedule. The user deploys it and runs `wrangler secret`.
 
-The only dependency is the standard library of Python 3.11 or later (uses `tomllib`). No build and no pip install.
+The only dependency is Python 3.11 or later with its standard library (it uses `tomllib`). No build and no pip install.
 
 ## Concepts and boundaries
 
 ### Source and Item
 
-A **source** is one `[[source]]` in `digest.toml`. `type` is how to read it (feed / zenn / trending), `name` is the identifier, and `label` is the name shown in Telegram. Even with the same `type = "feed"`, Hatena Bookmark and Qiita are separate sources.
+A **source** is one `[[source]]` in `digest.toml`. `type` says how to read it (feed / zenn / trending), `name` is the identifier, and `label` is the name shown in Telegram. Even with the same `type = "feed"`, Hatena Bookmark and Qiita are separate sources.
 
-An **Item** is one entry obtained from a source. Identity is decided by `Item.key` (the normalized URL), not by title, because titles are written differently per source and the model also rewrites them.
+An **Item** is one entry fetched from a source. Identity is decided by `Item.key` (the normalized URL), not by title, because each source writes titles differently and the model rewrites them too.
 
 ### Filtered and unfiltered sources
 
@@ -36,7 +36,7 @@ Decide this per source; do not apply it uniformly to the whole run.
 
 ### Three routes into seen
 
-seen is the list of "URLs that no longer need to be sent", not the list of "URLs that were sent". There are three routes in.
+seen is the list of "URLs that no longer need to be sent", not the list of "URLs that were sent". A URL gets in by one of three routes.
 
 | Route | When | Why it is added |
 |---|---|---|
@@ -44,15 +44,15 @@ seen is the list of "URLs that no longer need to be sent", not the list of "URLs
 | Sent | It passed filtering and was sent | Never send it again |
 | Filtered out | Gemini did not pick it | Do not have it judged again the next day (saves tokens) |
 
-What is not added is also decided.
+These are not added:
 
-- New items over the limit, not handled this time. They remain candidates for the following days
+- New items over the limit, which this run did not handle. They remain candidates for the following days
 - Articles of a `Section` that failed to send. They are resent on the next run
 - Everything in a `--dry-run` run
 
 ### Section
 
-One message's worth of content sent to Telegram (split if long). There is one gathering the filtered sources, and one for each unfiltered source. `evaluated` is the set of URLs added to seen when the send succeeds, and includes the filtered-out ones.
+One message's worth of content sent to Telegram (split if long). One `Section` collects the filtered sources, and each unfiltered source gets its own. `evaluated` is the set of URLs added to seen when the send succeeds, and includes the filtered-out ones.
 
 ## How it runs
 
@@ -89,17 +89,17 @@ When you want to add one, first check whether a few dozen lines of standard libr
 
 `digest.run` receives `fetch` / `complete` / `send` as functions. `select.gemini_complete` and `telegram.sender` are factories that take `http.post_json` and return a function. Only `__main__.py` assembles the real ones.
 
-Tests run just by passing fake functions. No mock library.
+Tests only need to pass in fake functions. No mock library.
 
 ### Add sources by type
 
-A site with a feed is added with only `type = "feed"` and a URL setting, without writing code. Write code only when there is no feed, or the desired ordering (ranking) is not in the feed: add one `parse(body, source, label) -> list[Item]` in `sources/` and a branch in `build` in `sources/__init__.py`.
+A site with a feed needs only `type = "feed"` and a URL setting, with no code. Write code only when there is no feed, or the feed lacks the ordering you want (ranking): add one `parse(body, source, label) -> list[Item]` in `sources/` and a branch in `build` in `sources/__init__.py`.
 
 Unknown keys in a `[[source]]` of `digest.toml` go into `SourceConfig.options`. Read source-specific settings (such as `language` of `trending`) from there.
 
 ### Contain failures per source
 
-One source failing to fetch, filtering failing, or one message failing to send must not stop the whole run. Report failures through `log`, count them, and return exit code 1 at the end. On a day filtering fails, add 「未選別」 to the heading and send as is.
+One source failing to fetch, filtering failing, or one message failing to send must not stop the whole run. Report failures through `log`, count them, and return exit code 1 at the end. If filtering fails, add 「未選別」 to the heading and send everything as is.
 
 ### Strings
 
@@ -109,9 +109,9 @@ One source failing to fetch, filtering failing, or one message failing to send m
 
 ## 検証手段
 
-Always pass `python -m unittest discover -s tests` before a PR. CI (`.github/workflows/ci.yml`) runs the same command.
+`python -m unittest discover -s tests` must always pass before a PR. CI (`.github/workflows/ci.yml`) runs the same command.
 
-After touching source parsing, fetch real data once with `python -m tg_dev_digest --dry-run` and visually check the counts and the message shape. Without `GEMINI_API_KEY`, filtering is skipped and the output carries the 「未選別」 heading.
+After changing source parsing, fetch real data once with `python -m tg_dev_digest --dry-run` and visually check the counts and the message shape. Without `GEMINI_API_KEY`, filtering is skipped and the output carries the 「未選別」 heading.
 
 ## Guarantees
 
@@ -123,13 +123,13 @@ What the following promise is written as `# Guarantee: <one English sentence>` r
 
 ## 検証手順の雛形
 
-Hand checks that cannot be completed on the Agent side to the user.
+Hand the user any check that cannot be completed on the Agent side.
 
 - Manually run `digest` on Actions with `dry_run` and check the filtering results and messages in the log
-- Production delivery (arrives on Telegram), and `seen.txt` on the `state` branch is updated
+- Production delivery: the message arrives on Telegram, and `seen.txt` on the `state` branch is updated
 
 ## Cautions when making changes
 
-- **Do not let the model return titles.** Have it return numbers only, and take title, URL and source from our own `Item`. Returning titles breaks matching and JSON
-- **Put into seen only what was sent successfully.** Adding failed items means they never arrive
+- **Do not let the model return titles.** Have it return numbers only, and take title, URL and source from our own `Item`. Returned titles break matching and the JSON
+- **Add to seen only what was sent successfully.** A failed item that gets added never arrives
 - Source, limit and filtering settings go in `digest.toml`. Do not add structured settings to environment variables (only secrets and the `DIGEST_SOURCES` narrowing)
